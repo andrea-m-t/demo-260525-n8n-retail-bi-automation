@@ -1,0 +1,102 @@
+{
+  "name": "Retail BI - 1. Stock & Delivery Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      order_id: 1001,\n      fecha: \"2026-05-21\",\n      canal: \"web\",\n      provincia: \"CABA\",\n      sku: \"COCHE-001\",\n      categoria: \"Cochecitos\",\n      cantidad: 1,\n      precio_unitario: 350000,\n      stock_actual: 3,\n      stock_minimo: 5,\n      estado_envio: \"pendiente\",\n      dias_pendiente: 3,\n      comentario_cliente: \"Consulta por demora en entrega\"\n    }\n  },\n  {\n    json: {\n      order_id: 1002,\n      fecha: \"2026-05-21\",\n      canal: \"marketplace\",\n      provincia: \"Córdoba\",\n      sku: \"BUTACA-002\",\n      categoria: \"Butacas\",\n      cantidad: 2,\n      precio_unitario: 220000,\n      stock_actual: 12,\n      stock_minimo: 8,\n      estado_envio: \"entregado\",\n      dias_pendiente: 0,\n      comentario_cliente: \"Todo correcto\"\n    }\n  },\n  {\n    json: {\n      order_id: 1003,\n      fecha: \"2026-05-22\",\n      canal: \"web\",\n      provincia: \"Santa Fe\",\n      sku: \"CUNA-003\",\n      categoria: \"Cunas\",\n      cantidad: 1,\n      precio_unitario: 410000,\n      stock_actual: 2,\n      stock_minimo: 4,\n      estado_envio: \"preparacion\",\n      dias_pendiente: 2,\n      comentario_cliente: \"Necesito factura A\"\n    }\n  },\n  {\n    json: {\n      order_id: 1004,\n      fecha: \"2026-05-22\",\n      canal: \"tienda\",\n      provincia: \"CABA\",\n      sku: \"MOISES-004\",\n      categoria: \"Dormitorio\",\n      cantidad: 1,\n      precio_unitario: 180000,\n      stock_actual: 9,\n      stock_minimo: 5,\n      estado_envio: \"entregado\",\n      dias_pendiente: 0,\n      comentario_cliente: \"Retiro en local\"\n    }\n  },\n  {\n    json: {\n      order_id: 1005,\n      fecha: \"2026-05-23\",\n      canal: \"web\",\n      provincia: \"Mendoza\",\n      sku: \"COCHE-001\",\n      categoria: \"Cochecitos\",\n      cantidad: 1,\n      precio_unitario: 350000,\n      stock_actual: 3,\n      stock_minimo: 5,\n      estado_envio: \"pendiente\",\n      dias_pendiente: 4,\n      comentario_cliente: \"Reclamo por falta de actualización\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "b79e605f-9363-4db7-8e91-e4e80f14669e",
+      "name": "Mock ventas y stock"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item) => {\n  const r = item.json;\n\n  const cantidad = Number(r.cantidad || 0);\n  const precioUnitario = Number(r.precio_unitario || 0);\n  const stockActual = Number(r.stock_actual || 0);\n  const stockMinimo = Number(r.stock_minimo || 0);\n  const diasPendiente = Number(r.dias_pendiente || 0);\n\n  const stockBajo = stockActual <= stockMinimo;\n  const envioDemora = r.estado_envio !== \"entregado\" && diasPendiente >= 2;\n  const alertaOperativa = stockBajo || envioDemora;\n\n  let prioridad = \"normal\";\n\n  if (stockBajo && envioDemora) {\n    prioridad = \"alta\";\n  } else if (stockBajo || envioDemora) {\n    prioridad = \"media\";\n  }\n\n  return {\n    json: {\n      ...r,\n      cantidad,\n      precio_unitario: precioUnitario,\n      stock_actual: stockActual,\n      stock_minimo: stockMinimo,\n      dias_pendiente: diasPendiente,\n      venta_total: cantidad * precioUnitario,\n      stock_bajo: stockBajo,\n      envio_demora: envioDemora,\n      alerta_operativa: alertaOperativa,\n      prioridad_alerta: prioridad\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "47b3ca77-ac95-4e64-a571-8171f42dc8f2",
+      "name": "Normalizar + KPIs"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(item => item.json);\n\nconst totalOrdenes = items.length;\nconst facturacionTotal = items.reduce((acc, r) => acc + r.venta_total, 0);\nconst unidadesVendidas = items.reduce((acc, r) => acc + r.cantidad, 0);\nconst ticketPromedio = totalOrdenes > 0 ? facturacionTotal / totalOrdenes : 0;\n\nconst alertas = items.filter(r => r.alerta_operativa);\n\nconst ventasPorCanal = {};\nconst ventasPorCategoria = {};\n\nfor (const r of items) {\n  ventasPorCanal[r.canal] = (ventasPorCanal[r.canal] || 0) + r.venta_total;\n  ventasPorCategoria[r.categoria] = (ventasPorCategoria[r.categoria] || 0) + r.venta_total;\n}\n\nconst mensajeAlerta = `\nResumen operativo - Demo BI Retail\n\nTotal de órdenes: ${totalOrdenes}\nFacturación total ARS: ${facturacionTotal}\nUnidades vendidas: ${unidadesVendidas}\nTicket promedio ARS: ${Math.round(ticketPromedio)}\nAlertas operativas: ${alertas.length}\n\nPrincipales alertas:\n${alertas.map(a => `- Orden ${a.order_id} | ${a.categoria} | Prioridad: ${a.prioridad_alerta} | Stock bajo: ${a.stock_bajo} | Envío demorado: ${a.envio_demora}`).join(\"\\n\")}\n`;\n\nreturn [\n  {\n    json: {\n      total_ordenes: totalOrdenes,\n      facturacion_total_ars: facturacionTotal,\n      unidades_vendidas: unidadesVendidas,\n      ticket_promedio_ars: Math.round(ticketPromedio),\n      alertas_operativas: alertas.length,\n      ventas_por_canal: ventasPorCanal,\n      ventas_por_categoria: ventasPorCategoria,\n      detalle_alertas: alertas,\n      mensaje_alerta: mensajeAlerta\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "41fee34b-d180-463c-b830-e4f66507244f",
+      "name": "Resumen BI + alertas"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a5689400-0b7a-447d-9732-bc908243ced1",
+      "name": "Manual Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Mock ventas y stock": {
+      "main": [
+        [
+          {
+            "node": "Normalizar + KPIs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar + KPIs": {
+      "main": [
+        [
+          {
+            "node": "Resumen BI + alertas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Mock ventas y stock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "37ab7844-19ee-4d93-a6ac-766c59380b2a",
+  "meta": {
+    "instanceId": "7c02d576ec9a18a5fb6162003a5309d9a49ce72c0d818da7b2d3af3c66be9921"
+  },
+  "id": "8C2zvLQu9dppFPFm",
+  "tags": []
+}
