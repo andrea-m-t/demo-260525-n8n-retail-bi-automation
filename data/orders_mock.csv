@@ -1,0 +1,7 @@
+order_id,fecha,canal,provincia,sku,categoria,cantidad,precio_unitario,stock_actual,stock_minimo,estado_envio,dias_pendiente,comentario_cliente
+1001,2026-05-21,web,CABA,COCHE-001,Cochecitos,1,350000,3,5,pendiente,3,"Consulta por demora en entrega"
+1002,2026-05-21,marketplace,Córdoba,BUTACA-002,Butacas,2,220000,12,8,entregado,0,"Todo correcto"
+1003,2026-05-22,web,Santa Fe,CUNA-003,Cunas,1,410000,2,4,preparacion,2,"Necesito factura A"
+1004,2026-05-22,tienda,CABA,MOISES-004,Dormitorio,1,180000,9,5,entregado,0,"Retiro en local"
+1005,2026-05-23,web,Mendoza,COCHE-001,Cochecitos,1,350000,3,5,pendiente,4,"Reclamo por falta de actualización"
+1006,2026-05-23,marketplace,Buenos Aires,SILLA-005,Comedor,3,95000,4,6,preparacion,1,"Sin comentarios"
